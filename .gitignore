@@ -1,6 +1,7 @@
 backend-dev*.log
 frontend-dev*.log
 node_modules/
+tmp/mongodb/
 crm-backend/private-uploads/
 
 # Local credentials and machine-specific API URLs

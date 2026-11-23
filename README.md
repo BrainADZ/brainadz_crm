@@ -49,16 +49,12 @@ This project is a **Customer Relationship Management (CRM) system** built using 
    git clone https://github.com/yourusername/your-crm-repo.git
    cd your-crm-repo
    ```
-2. Install dependencies for both the frontend and backend:
+2. Install dependencies from the repository root:
 
    ```bash
-   # Install backend dependencies
-     cd crm-backend
-     npm install
-
-   # Install frontend dependencies
-     cd ../crm-admin-dashboard
-     npm install
+   npm install
+   npm --prefix crm-backend install
+   npm --prefix crm-dashboard install
 
    ```
 
@@ -66,20 +62,14 @@ This project is a **Customer Relationship Management (CRM) system** built using 
 
    ```bash
    JWT_SECRET=your_jwt_secret
-   MONGO_URI=your_mongodb_uri
+   MONGODB_URI=your_mongodb_uri
 
    ```
 
-4. Start the development servers:
+4. Start both development servers from the repository root:
 
    ```bash
-   # Start backend server
-   cd crm-backend
-   npm start
-
-   # Start frontend server
-   cd ../crm-admin-dashboard
-   npm start
+   npm run dev
 
    ```
 
