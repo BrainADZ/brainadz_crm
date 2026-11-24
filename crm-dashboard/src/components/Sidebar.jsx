@@ -5,17 +5,14 @@ import {
   LayoutDashboard,
   Users,
   UserRoundCog,
-  ListTodo,
   MessageSquareText,
   Inbox,
-  Gauge,
   BarChart3,
   CalendarDays,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   FileText,
-  FolderKanban,
   FolderOpen,
   ReceiptText,
   ShieldCheck,
@@ -23,49 +20,10 @@ import {
 
 import { getDemoRequestAccess } from '../services/demoRequestApi';
 import { getMyAccess } from '../services/accessApi';
-import { getAuthenticatedRole, isSalesSession, isSuperAdminSession } from '../utils/auth';
-import { canAccessResource } from '../utils/resourceAccess';
+import { isSalesSession, isSuperAdminSession } from '../utils/auth';
 
 const FULL_LOGO = '/main-logo.png';
 const COLLAPSED_LOGO = '/br-logo-sidebar.png';
-
-const projectWorkItems = [
-  {
-    to: '/dashboard/projects',
-    label: 'Projects',
-    icon: FolderKanban,
-    resourceKey: 'projects',
-  },
-  {
-    label: 'Tasks',
-    sectionLabel: true,
-    resourceKey: 'tasks',
-  },
-  {
-    to: '/dashboard/tasks/my',
-    label: 'My Tasks',
-    icon: ListTodo,
-    resourceKey: 'tasks',
-  },
-  {
-    to: '/dashboard/tasks/board',
-    label: 'Workload Board',
-    icon: LayoutDashboard,
-    resourceKey: 'tasks',
-  },
-  {
-    to: '/dashboard/daily-reporting',
-    label: 'Daily Reporting',
-    icon: CalendarDays,
-    resourceKey: 'daily_reports',
-  },
-  {
-    to: '/dashboard/workload',
-    label: 'Team Workload',
-    icon: Gauge,
-    resourceKey: 'team_workload',
-  },
-];
 
 const websiteEnquiryItems = [
   {
@@ -155,13 +113,6 @@ const navItems = [
     moduleKey: 'accounting',
   },
   {
-    id: 'project-work',
-    label: 'Development',
-    icon: FolderKanban,
-    children: projectWorkItems,
-    moduleKey: 'projects',
-  },
-  {
     to: '/dashboard/documents',
     label: 'Documents',
     icon: FolderOpen,
@@ -194,15 +145,11 @@ const navItems = [
 ];
 
 const Sidebar = ({ collapsed, setCollapsed }) => {
-  const adminSession = getAuthenticatedRole() === 'admin';
   const location = useLocation();
   const salesSession = isSalesSession();
 
   const [openGroups, setOpenGroups] = useState({});
   const [visibleModules, setVisibleModules] = useState(isSuperAdminSession() ? null : new Set());
-  const [resourceAccess, setResourceAccess] = useState(
-    isSuperAdminSession() ? { bypass: true } : null,
-  );
   const [canViewDemoRequests, setCanViewDemoRequests] = useState(false);
   const [collapsedFlyout, setCollapsedFlyout] = useState(null);
   const [collapsedLogoError, setCollapsedLogoError] = useState(false);
@@ -231,7 +178,6 @@ const Sidebar = ({ collapsed, setCollapsed }) => {
   useEffect(() => {
     if (isSuperAdminSession()) {
       setVisibleModules(null);
-      setResourceAccess({ bypass: true });
       return undefined;
     }
 
@@ -242,12 +188,10 @@ const Sidebar = ({ collapsed, setCollapsed }) => {
         if (!active) return;
 
         setVisibleModules(access.bypass ? null : new Set(access.visibleModules || []));
-        setResourceAccess(access);
       })
       .catch(() => {
         if (active) {
           setVisibleModules(new Set(['dashboard']));
-          setResourceAccess(null);
         }
       });
 
@@ -286,27 +230,9 @@ const Sidebar = ({ collapsed, setCollapsed }) => {
             (!item.liveOnly || canViewDemoRequests) &&
             (visibleModules === null || visibleModules.has(item.moduleKey)),
         )
-        .map((item) => {
-          const next = salesSession && item.exact ? { ...item, label: 'Sales Dashboard' } : item;
-          if (next.id !== 'project-work') return next;
-          const children = next.children
-            .filter((child) => canAccessResource(resourceAccess, child.resourceKey))
-            .map((child) => {
-              if (adminSession && child.resourceKey === 'daily_reports')
-                return { ...child, label: 'Team Reports' };
-              if (!adminSession && child.resourceKey === 'projects')
-                return { ...child, label: 'My Projects' };
-              return child;
-            });
-
-          if (!adminSession && children.length === 1 && children[0].resourceKey === 'daily_reports') {
-            return { ...children[0], moduleKey: next.moduleKey };
-          }
-
-          return { ...next, children };
-        })
+        .map((item) => salesSession && item.exact ? { ...item, label: 'Sales Dashboard' } : item)
         .filter((item) => !item.children || item.children.length > 0),
-    [adminSession, salesSession, visibleModules, canViewDemoRequests, resourceAccess],
+    [salesSession, visibleModules, canViewDemoRequests],
   );
 
   const isActive = (item) => {
@@ -318,8 +244,6 @@ const Sidebar = ({ collapsed, setCollapsed }) => {
 
     return location.pathname.startsWith(item.to);
   };
-
-  const isProjectWorkRoute = projectWorkItems.some((child) => isActive(child));
 
   const clearFlyoutCloseTimer = () => {
     if (flyoutCloseTimer.current) {
@@ -337,25 +261,10 @@ const Sidebar = ({ collapsed, setCollapsed }) => {
     }, 220);
   };
 
-  // Close Project Work when another service is opened.
   useEffect(() => {
     clearFlyoutCloseTimer();
-
-    if (!isProjectWorkRoute) {
-      setOpenGroups((current) => {
-        if (!current['project-work']) {
-          return current;
-        }
-
-        return {
-          ...current,
-          'project-work': false,
-        };
-      });
-    }
-
     setCollapsedFlyout(null);
-  }, [location.pathname, isProjectWorkRoute]);
+  }, [location.pathname]);
 
   const toggleGroup = (groupId) => {
     setOpenGroups((current) => ({
