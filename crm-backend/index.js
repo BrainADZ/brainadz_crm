@@ -25,7 +25,12 @@ const { startMeetingReminderScheduler } = require('./services/meetingReminderSer
 const { startFollowUpReminderScheduler } = require('./services/followUpReminderService');
 const path = require('path');
 
-dotenv.config();
+dotenv.config({ path: path.join(__dirname, '.env') });
+
+if (!process.env.MONGODB_URI) {
+  console.error('Missing MONGODB_URI. Set it in crm-backend/.env before starting the backend.');
+  process.exit(1);
+}
 
 const app = express();
 const server = http.createServer(app);
@@ -75,10 +80,7 @@ app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
 // MongoDB Connection
 mongoose
-  .connect(process.env.MONGODB_URI, {
-    useNewUrlParser: true,
-    useUnifiedTopology: true,
-  })
+  .connect(process.env.MONGODB_URI)
   .then(() => {
     console.log('MongoDB connected');
     startMeetingReminderScheduler();

@@ -33,9 +33,7 @@ const Navbar = ({ role = 'admin' }) => {
 
   const title = getPageTitle(location.pathname, isSalesSession());
 
-  const showSearch = !location.pathname.startsWith('/dashboard/settings');
-
-  return <WorkspaceTopbar title={title} role={role} showSearch={showSearch} />;
+  return <WorkspaceTopbar title={title} role={role} />;
 };
 
 export default Navbar;
