@@ -183,7 +183,8 @@ const nextQuotationNumber = async (communityKey) => {
     { $inc: { value: 1 } },
     { new: true, upsert: true },
   );
-  return `${prefix}-QT-${year}-${String(counter.value).padStart(4, '0')}`;
+  const sequenceNumber = 1000 + counter.value;
+  return `${prefix}-QT-${year}-${sequenceNumber}`;
 };
 
 const assertOrganizationAccess = async (req, businessUnitId, departmentId) => {
@@ -218,16 +219,22 @@ const assertOrganizationAccess = async (req, businessUnitId, departmentId) => {
 };
 
 const idOf = (value) => String(value?._id || value || '');
+const ACCEPTED_OUTCOMES = ['Sale', 'Rejected'];
 const locked = (quotation) => ['Sale', 'Accepted'].includes(quotation.status);
 const canEditQuotation = (req, quotation) =>
   req.user.roleKey === 'super_admin' ||
   [idOf(quotation.createdBy), idOf(quotation.backupEmployee)].includes(idOf(req.user));
-const assertEditable = (req, quotation) => {
-  if (locked(quotation))
-    throw Object.assign(
-      new Error('Sale and Accepted quotations are locked and cannot be updated'),
-      { status: 409 },
-    );
+const assertEditable = (req, quotation, nextStatus) => {
+  const canSetStatus =
+    nextStatus === quotation.status ||
+    (quotation.status === 'Accepted' && ACCEPTED_OUTCOMES.includes(nextStatus));
+  if (locked(quotation) && !canSetStatus) {
+    const message =
+      nextStatus && quotation.status === 'Accepted'
+        ? 'Accepted quotations can only be marked Sale or Rejected'
+        : 'This quotation is locked';
+    throw Object.assign(new Error(message), { status: 409 });
+  }
   if (!canEditQuotation(req, quotation))
     throw Object.assign(
       new Error('Only the creator, assigned backup employee or admin can update this quotation'),
@@ -587,7 +594,7 @@ router.patch('/:id/status', requirePermission('quotations', 'update'), async (re
     }
     const quotation = await findAccessibleQuotation(req, req.params.id);
     if (!quotation) return res.status(404).json({ message: 'Quotation not found' });
-    assertEditable(req, quotation);
+    assertEditable(req, quotation, status);
     const previousStatus = quotation.status;
     if (previousStatus !== status) {
       // Manual status changes do not send email or replace actual delivery metadata.

@@ -44,6 +44,7 @@ const STATUS_STYLES = {
   Rejected: 'bg-red-50 text-red-700',
   Expired: 'bg-slate-100 text-slate-600',
 };
+const ACCEPTED_STATUS_OPTIONS = ['Accepted', 'Sale', 'Rejected'];
 const MARKETING_SERVICES = [
   'Social Media Marketing',
   'Paid Advertising',
@@ -335,13 +336,14 @@ const Quotations = () => {
   );
 
   const isLocked = (quotation) => ['Sale', 'Accepted'].includes(quotation.status);
-  const canEdit = (quotation) =>
-    !isLocked(quotation) &&
-    options.actions.includes('update') &&
-    (options.isAdmin ||
-      [idOf(quotation.createdBy), idOf(quotation.backupEmployee)].includes(
-        idOf(options.currentUserId),
-      ));
+  const isAssignedOrAdmin = (quotation) =>
+    options.isAdmin ||
+    [idOf(quotation.createdBy), idOf(quotation.backupEmployee)].includes(
+      idOf(options.currentUserId),
+    );
+  const canUpdate = (quotation) =>
+    options.actions.includes('update') && isAssignedOrAdmin(quotation);
+  const canEdit = (quotation) => !isLocked(quotation) && canUpdate(quotation);
   const editingQuotation = quotations.find((quotation) => quotation._id === editingId);
   const canAssignBackup =
     !editingId ||
@@ -632,8 +634,8 @@ const Quotations = () => {
             <p className="mt-1 text-xs text-slate-500">{filtered.length} records</p>
             {options.actions.includes('update') && (
               <p className="mt-1 text-xs text-slate-500">
-                Change status in the table. Use Send to email the client and mark it Sent
-                automatically. Sale and Accepted quotations are locked.
+                Change status in the table. After Accepted, choose Sale if the deal closes or
+                Rejected if it falls through. Use Send to email the client and mark it Sent.
               </p>
             )}
           </div>
@@ -708,7 +710,7 @@ const Quotations = () => {
                     {money(quotation.grandTotal)}
                   </td>
                   <td className="px-4 py-3">
-                    {canEdit(quotation) ? (
+                    {quotation.status !== 'Sale' && canUpdate(quotation) ? (
                       <div>
                         <select
                           aria-label={`Status for ${quotation.quotationNumber}`}
@@ -717,7 +719,10 @@ const Quotations = () => {
                           disabled={Boolean(updatingStatusId || sendingId || deletingId)}
                           className={`h-9 min-w-28 rounded-lg border border-current/20 px-2 text-xs font-semibold outline-none focus:ring-2 focus:ring-blue-300 disabled:cursor-wait disabled:opacity-50 ${STATUS_STYLES[quotation.status] || STATUS_STYLES.Draft}`}
                         >
-                          {Object.keys(STATUS_STYLES).map((status) => (
+                          {(quotation.status === 'Accepted'
+                            ? ACCEPTED_STATUS_OPTIONS
+                            : Object.keys(STATUS_STYLES)
+                          ).map((status) => (
                             <option key={status} value={status}>
                               {status}
                             </option>
@@ -766,12 +771,7 @@ const Quotations = () => {
                           Boolean(sendingId || updatingStatusId || deletingId) ||
                           !options.actions.includes('create') ||
                           isLocked(quotation) ||
-                          !(
-                            options.isAdmin ||
-                            [idOf(quotation.createdBy), idOf(quotation.backupEmployee)].includes(
-                              idOf(options.currentUserId),
-                            )
-                          )
+                          !isAssignedOrAdmin(quotation)
                         }
                         className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-blue-600 px-3 text-xs font-semibold text-white disabled:opacity-50"
                       >

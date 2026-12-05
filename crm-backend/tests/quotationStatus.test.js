@@ -19,8 +19,10 @@ const setup = ({
   deleteFailure = false,
   deletedCount = 1,
   validBackup = true,
+  quotationCount = 0,
 } = {}) => {
   const routes = {};
+  let quotationSequence = quotationCount;
   const calls = {
     saved: 0,
     email: 0,
@@ -93,7 +95,9 @@ const setup = ({
         return { deletedCount };
       },
     },
-    '../models/Counter': { findOneAndUpdate: async () => ({ value: 1 }) },
+    '../models/Counter': {
+      findOneAndUpdate: async () => ({ value: ++quotationSequence }),
+    },
     '../models/User': {
       exists: async () => validBackup,
       find: () => ({ select: () => ({ sort: () => ({ lean: async () => [] }) }) }),
@@ -345,6 +349,24 @@ const validBody = {
 const employee = { user: { _id: actorId, roleKey: 'employee' } };
 const otherId = '507f1f77bcf86cd799439015';
 
+test('new quotations use the 1000 series and continue the existing sequence', async () => {
+  const year = new Date().getFullYear();
+  const fresh = setup();
+  const existing = setup({ quotationCount: 14 });
+
+  const first = await fresh.request('post /', validBody);
+  assert.equal(first.statusCode, 201);
+  assert.equal(first.body.quotation.quotationNumber, `LIVE-QT-${year}-1001`);
+
+  const fifteenth = await existing.request('post /', validBody);
+  assert.equal(fifteenth.statusCode, 201);
+  assert.equal(fifteenth.body.quotation.quotationNumber, `LIVE-QT-${year}-1015`);
+
+  const sixteenth = await existing.request('post /', validBody);
+  assert.equal(sixteenth.statusCode, 201);
+  assert.equal(sixteenth.body.quotation.quotationNumber, `LIVE-QT-${year}-1016`);
+});
+
 for (const status of ['Sale', 'Accepted']) {
   for (const route of ['put /:id', 'patch /:id/status', 'post /:id/send']) {
     test(status + ' blocks ' + route + ' even for admins', async () => {
@@ -359,15 +381,54 @@ for (const status of ['Sale', 'Accepted']) {
   }
 }
 
-test('sale is credited to the employee marking it, including a backup employee', async () => {
+test('a backup employee can mark an accepted quotation as a sale and receives credit', async () => {
   const { request, quotation, calls } = setup();
   quotation.createdBy = otherId;
   quotation.backupEmployee = actorId;
+  const accepted = await request('patch /:id/status', { status: 'Accepted' }, employee);
+  assert.equal(accepted.statusCode, 200);
+  assert.equal(accepted.body.quotation.status, 'Accepted');
+
   const result = await request('patch /:id/status', { status: 'Sale' }, employee);
   assert.equal(result.statusCode, 200);
+  assert.equal(result.body.quotation.status, 'Sale');
   assert.equal(quotation.soldBy, actorId);
   assert.ok(quotation.soldAt);
+  assert.equal(calls.audit[1].previousValue.status, 'Accepted');
+  assert.equal(calls.audit[1].newValue.status, 'Sale');
+
+  const soldAt = quotation.soldAt;
+  const retry = await request('patch /:id/status', { status: 'Sale' }, employee);
+  assert.equal(retry.statusCode, 200);
+  assert.equal(quotation.soldAt, soldAt);
+  assert.equal(calls.saved, 2);
+  assert.equal(calls.audit.length, 2);
+});
+
+test('an existing accepted quotation can be rejected without recording a sale', async () => {
+  const { request, quotation, calls } = setup();
+  quotation.status = 'Accepted';
+
+  const result = await request('patch /:id/status', { status: 'Rejected' }, employee);
+  assert.equal(result.statusCode, 200);
+  assert.equal(result.body.quotation.status, 'Rejected');
+  assert.equal(quotation.soldBy, undefined);
+  assert.equal(quotation.soldAt, undefined);
   assert.equal(calls.saved, 1);
+  assert.equal(calls.email, 0);
+  assert.equal(calls.audit[0].previousValue.status, 'Accepted');
+  assert.equal(calls.audit[0].newValue.status, 'Rejected');
+});
+
+test('an unassigned employee cannot close an accepted quotation', async () => {
+  const { request, quotation, calls } = setup();
+  quotation.status = 'Accepted';
+  quotation.createdBy = otherId;
+
+  const result = await request('patch /:id/status', { status: 'Sale' }, employee);
+  assert.equal(result.error?.status, 403);
+  assert.equal(quotation.status, 'Accepted');
+  assert.equal(calls.saved, 0);
 });
 
 test('conversion endpoint counts only the current employee sales', async () => {
