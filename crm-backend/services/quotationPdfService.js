@@ -1,6 +1,7 @@
 const PDFDocument = require('pdfkit');
 const fs = require('fs');
 const path = require('path');
+const { formatQuotationRevisionDate } = require('../utils/quotationDates');
 
 // Ship the font assets with the backend so deployments do not depend on
 // node_modules font files. The Devanagari subset contains the rupee glyph.
@@ -106,10 +107,16 @@ const generateQuotationPdf = (quotation) =>
     doc.font('Helvetica').fontSize(9).fillColor('#4B5563');
     doc.text(`Date: ${quotation.quotationDate}`, 42, y + 19);
     doc.text(`Valid until: ${quotation.validUntil}`, 42, y + 34);
-    if (quotation.communityKey === 'live') {
-      doc.text(`Type: ${quotation.quotationMode === 'rental' ? 'Rental' : 'Sale'}`, 42, y + 49);
+    let detailsY = y + 49;
+    const revisedDate = formatQuotationRevisionDate(quotation.lastRevisedAt);
+    if (revisedDate) {
+      doc.text(`Revised quotation date: ${revisedDate}`, 42, detailsY);
+      detailsY += 15;
     }
-    doc.text(`Company GSTIN: ${safe(quotation.companyGstin, 'Not provided')}`, 42, y + 64, {
+    if (quotation.communityKey === 'live') {
+      doc.text(`Type: ${quotation.quotationMode === 'rental' ? 'Rental' : 'Sale'}`, 42, detailsY);
+    }
+    doc.text(`Company GSTIN: ${safe(quotation.companyGstin, 'Not provided')}`, 42, detailsY + 15, {
       width: 270,
     });
     doc.font('Helvetica-Bold').fillColor('#111827').text('BILL TO', 330, y);

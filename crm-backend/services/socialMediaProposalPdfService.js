@@ -1,6 +1,7 @@
 const PDFDocument = require('pdfkit');
 const fs = require('fs');
 const path = require('path');
+const { formatQuotationRevisionDate } = require('../utils/quotationDates');
 
 const RED = '#BE302B';
 const INK = '#27243F';
@@ -251,7 +252,8 @@ const generateSocialMediaProposalPdf = (proposal) =>
       'Our team focuses on clear communication, brand-led storytelling and measurable execution. The following proposal presents the recommended approach, deliverables and commercial investment for your business.',
       y + 16,
     );
-    doc.roundedRect(42, y + 30, 511, 145, 8).fill(LIGHT);
+    const revisedDate = formatQuotationRevisionDate(proposal.lastRevisedAt);
+    doc.roundedRect(42, y + 30, 511, revisedDate ? 165 : 145, 8).fill(LIGHT);
     doc
       .fillColor(INK)
       .font('Helvetica-Bold')
@@ -267,7 +269,12 @@ const generateSocialMediaProposalPdf = (proposal) =>
       .fontSize(9.5)
       .text(safe(proposal.subject), 62, y + 103, { width: 450 });
     doc.text(`Valid until: ${proposal.validUntil}`, 62, y + 126);
-    if (proposal.clientGstin) doc.text(`Client GSTIN: ${proposal.clientGstin}`, 62, y + 146);
+    let clientDetailsY = y + 146;
+    if (revisedDate) {
+      doc.text(`Revised quotation date: ${revisedDate}`, 62, clientDetailsY);
+      clientDetailsY += 20;
+    }
+    if (proposal.clientGstin) doc.text(`Client GSTIN: ${proposal.clientGstin}`, 62, clientDetailsY);
     doc
       .fillColor(INK)
       .font('Helvetica-Bold')

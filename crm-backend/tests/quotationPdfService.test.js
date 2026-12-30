@@ -14,6 +14,7 @@ const quotation = {
   quotationNumber: 'TEST-001',
   quotationDate: '2026-09-17',
   validUntil: '2026-09-30',
+  lastRevisedAt: new Date('2026-09-23T20:00:00Z'),
   clientName: 'Sample Client',
   clientGstin: '07ABCDE1234F1Z5',
   clientEmail: 'client@example.test',
@@ -75,6 +76,14 @@ for (const scenario of cases) {
     assert.equal(pdf.subarray(0, 5).toString(), '%PDF-');
     assert.match(pdf.subarray(-20).toString(), /%%EOF/);
     assert.ok(text.includes('QUOTATION'));
+    const validUntil = placements.find((entry) => entry.value === 'Valid until: 2026-09-30');
+    const revision = placements.find(
+      (entry) => entry.value === 'Revised quotation date: 2026-09-24',
+    );
+    const type = placements.find((entry) => entry.value === 'Type: Rental');
+    assert.equal(revision.x, validUntil.x);
+    assert.equal(revision.y, validUntil.y + 15);
+    assert.equal(type.y, revision.y + 15);
     assert.ok(text.includes('GSTIN: 07ABCDE1234F1Z5'));
     assert.ok(!text.includes('SUBJECT'));
     assert.ok(!text.includes('Equipment rental'));
@@ -104,8 +113,13 @@ for (const scenario of cases) {
       );
     }
     text.length = 0;
-    await context.module.exports.generateQuotationPdf({ ...quotation, createdBy: null });
+    await context.module.exports.generateQuotationPdf({
+      ...quotation,
+      createdBy: null,
+      lastRevisedAt: null,
+    });
     assert.ok(text.includes('Prepared by: -'));
+    assert.ok(!text.some((value) => value.startsWith('Revised quotation date:')));
     assert.ok(!text.some((value) => value.includes('website@example.test')));
   });
 }
